@@ -47,12 +47,13 @@ $rows = DB::all(
 );
 
 $totals = ['total' => 0.0, 'invoiced' => 0.0, 'balance' => 0.0];
-foreach ($rows as &$r) {
+foreach ($rows as &$row) {
     foreach (['total', 'invoiced', 'balance'] as $k) {
-        $r[$k] = round((float) $r[$k], 2);
-        $totals[$k] += $r[$k];
+        $row[$k] = round((float) $row[$k], 2);
+        $totals[$k] += $row[$k];
     }
 }
+unset($row);
 $totals = array_map(fn ($n) => round($n, 2), $totals);
 
 Api::ok($rows, '', ['count' => count($rows), 'totals' => $totals, 'status' => $status]);

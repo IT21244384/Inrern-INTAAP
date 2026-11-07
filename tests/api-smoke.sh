@@ -36,6 +36,7 @@ check 'unknown creator is null' "$(get '/php/api/tickets/list.php?scope=open')" 
 check 'ticket summary' "$(get /php/api/tickets/summary.php)" '$r["success"] && $r["data"]["open"] > 0'
 check 'ticket validation' "$(post /php/api/tickets/create.php '{}')" '$r["success"] === false && isset($r["meta"]["errors"]["priority"])'
 check 'vehicles current' "$(get '/php/api/vehicles/list.php?fleet_status=Current')" '$r["meta"]["counts"]["Current"] === count($r["data"])'
+check 'vehicle rows are all vehicles' "$(get '/php/api/vehicles/list.php?fleet_status=Current')" 'count(array_filter(array_column($r["data"], "fleet_no"))) === 12'
 check 'vehicle summary matches list' "$(get /php/api/vehicles/summary.php)" '$r["data"]["current"] === 12'
 check 'po active excludes drafts' "$(get /php/api/po/list.php)" '!in_array("Draft", array_column($r["data"], "status")) && $r["meta"]["totals"]["total"] == 17647.62'
 check 'po summary flags no budget' "$(get /php/api/po/summary.php)" 'in_array("no_budget", array_column($r["data"]["budgets"], "state"))'

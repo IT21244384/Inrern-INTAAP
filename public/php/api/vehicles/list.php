@@ -24,9 +24,10 @@ $rows = DB::all(
    ORDER BY v.fleet_no',
     [$c, $status]
 );
-foreach ($rows as &$r) {
-    $r['monthly_cost'] = (float) $r['monthly_cost'];
+foreach ($rows as &$row) {
+    $row['monthly_cost'] = (float) $row['monthly_cost'];
 }
+unset($row); // break the reference before $rows is used again
 
 $counts = [];
 foreach (DB::all('SELECT fleet_status, COUNT(*) AS n FROM vehicles WHERE account_company_id = ? GROUP BY fleet_status', [$c]) as $r) {
