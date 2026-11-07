@@ -1,0 +1,86 @@
+/*
+ * Design tokens — mirror the Figma "VMS Redesign — Case Study" variables.
+ * Primitives are private (--prim-*); components use the semantic layer only.
+ */
+:root {
+  /* Primitives */
+  --prim-navy-900: #14182b;
+  --prim-navy-800: #1e2335;
+  --prim-navy-700: #2a3047;
+  --prim-blue-50: #eaf2ff;
+  --prim-blue-100: #d3e4ff;
+  --prim-blue-500: #2f80ed;
+  --prim-blue-600: #1f6bd6;
+  --prim-blue-700: #1854a8;
+  --prim-gray-0: #ffffff;
+  --prim-gray-50: #f5f7fb;
+  --prim-gray-100: #ebeff5;
+  --prim-gray-200: #d9dfe8;
+  --prim-gray-400: #98a2b3;
+  --prim-gray-600: #5b6578;
+  --prim-gray-900: #1d2330;
+  --prim-yellow-400: #f6c21c;
+  --prim-green-50: #e8f7ee;
+  --prim-green-600: #15803d;
+  --prim-orange-50: #fff4e5;
+  --prim-orange-600: #b45309;
+  --prim-red-50: #fdecec;
+  --prim-red-600: #dc2626;
+  --prim-sky-50: #e6f6fd;
+  --prim-sky-600: #0284c7;
+
+  /* Semantic colour */
+  --color-bg-canvas: var(--prim-gray-50);
+  --color-bg-surface: var(--prim-gray-0);
+  --color-bg-sidebar: var(--prim-navy-900);
+  --color-bg-subtle: var(--prim-gray-100);
+  --color-bg-brand: var(--prim-blue-500);
+  --color-bg-brand-hover: var(--prim-blue-600);
+  --color-bg-brand-subtle: var(--prim-blue-50);
+  --color-text-primary: var(--prim-gray-900);
+  --color-text-secondary: var(--prim-gray-600);
+  --color-text-muted: var(--prim-gray-400);
+  --color-text-on-brand: var(--prim-gray-0);
+  --color-text-brand: var(--prim-blue-600);
+  --color-border-default: var(--prim-gray-200);
+  --color-border-subtle: var(--prim-gray-100);
+  --color-status-success: var(--prim-green-600);
+  --color-status-success-bg: var(--prim-green-50);
+  --color-status-warning: var(--prim-orange-600);
+  --color-status-warning-bg: var(--prim-orange-50);
+  --color-status-danger: var(--prim-red-600);
+  --color-status-danger-bg: var(--prim-red-50);
+  --color-status-info: var(--prim-sky-600);
+  --color-status-info-bg: var(--prim-sky-50);
+  --color-accent-brand-yellow: var(--prim-yellow-400);
+  --color-focus-ring: var(--prim-blue-500);
+
+  /* Spacing */
+  --spacing-2xs: 4px;
+  --spacing-xs: 8px;
+  --spacing-sm: 12px;
+  --spacing-md: 16px;
+  --spacing-lg: 24px;
+  --spacing-xl: 32px;
+  --spacing-2xl: 48px;
+
+  /* Radius */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 999px;
+
+  /* Typography — Poppins scale from the Figma text styles */
+  --font-family: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 600 28px/36px var(--font-family);
+  --font-h2: 600 22px/30px var(--font-family);
+  --font-h3: 600 18px/26px var(--font-family);
+  --font-body: 400 14px/22px var(--font-family);
+  --font-body-medium: 500 14px/22px var(--font-family);
+  --font-caption: 400 12px/18px var(--font-family);
+  --font-label: 600 12px/16px var(--font-family);
+
+  --shadow-drawer: -12px 0 40px rgb(20 24 43 / 18%);
+  --sidebar-width: 248px;
+  --topbar-height: 68px;
+}
