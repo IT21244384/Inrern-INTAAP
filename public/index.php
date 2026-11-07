@@ -40,10 +40,7 @@ $e = fn (string $s): string => htmlspecialchars($s, ENT_QUOTES);
   </script>
   <script src="/vendor/jquery/jquery.min.js"></script>
   <script src="/vendor/smart/smart.button.js"></script>
-  <script src="/vendor/smart/smart.input.js"></script>
   <script src="/vendor/smart/smart.dropdownlist.js"></script>
-  <script src="/vendor/smart/smart.textarea.js"></script>
-  <script src="/vendor/smart/smart.dateinput.js"></script>
   <script src="/vendor/smart/smart.tabs.js"></script>
   <script src="/vendor/smart/smart.window.js"></script>
   <script src="/vendor/smart/smart.toast.js"></script>
@@ -58,7 +55,9 @@ $e = fn (string $s): string => htmlspecialchars($s, ENT_QUOTES);
   <script src="/assets/js/core/api.js?v=<?= $v ?>"></script>
   <script src="/assets/js/core/ui.js?v=<?= $v ?>"></script>
   <script src="/assets/js/core/router.js?v=<?= $v ?>"></script>
+  <script src="/assets/js/core/widgets.js?v=<?= $v ?>"></script>
   <script src="/assets/js/layout.js?v=<?= $v ?>"></script>
+  <script src="/assets/js/pages/tickets.js?v=<?= $v ?>"></script>
   <script src="/assets/js/app.js?v=<?= $v ?>"></script>
 </body>
 </html>

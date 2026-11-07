@@ -24,7 +24,7 @@ const FILES = [
   ['smart-webcomponents-community/source/styles/smart.default.css', 'smart/smart.default.css'],
 ];
 
-const SMART_MODULES = ['button', 'tabs', 'dropdownlist', 'input', 'textarea', 'dateinput', 'window', 'toast'];
+const SMART_MODULES = ['button', 'tabs', 'dropdownlist', 'window', 'toast'];
 
 rmSync(out(''), { recursive: true, force: true });
 let missing = 0;
