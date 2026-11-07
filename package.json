@@ -1,0 +1,23 @@
+{
+  "name": "vms-classic",
+  "version": "0.1.0",
+  "description": "Vehicle Management System prototype: jQuery + Smart UI front end, PHP JSON API, SQLite",
+  "scripts": {
+    "postinstall": "node scripts/copy-vendor.mjs",
+    "vendor": "node scripts/copy-vendor.mjs",
+    "db:seed": "node scripts/serve.mjs database/seed.php",
+    "dev": "node scripts/serve.mjs"
+  },
+  "type": "module",
+  "dependencies": {
+    "chart.js": "^4.6.1",
+    "datatables.net-buttons-dt": "^3.2.6",
+    "datatables.net-dt": "^2.3.8",
+    "datatables.net-responsive-dt": "^3.0.8",
+    "dropzone": "^6.3.5",
+    "jquery": "^3.7.1",
+    "jszip": "^3.10.2",
+    "smart-webcomponents-community": "^27.1.0"
+  },
+  "private": true
+}
