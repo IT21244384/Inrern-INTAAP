@@ -1,0 +1,31 @@
+# Example nginx server block for VMS (PHP-FPM). Mirrors router.php:
+# real files are served directly, API scripts go to PHP-FPM, and every
+# other path falls back to index.php for the client-side router.
+server {
+    listen 80;
+    server_name vms.example.test;
+    root /var/www/vms/public;
+    index index.php;
+
+    client_max_body_size 12m;
+
+    location / {
+        try_files $uri /index.php$is_args$args;
+    }
+
+    location ~ ^/php/api/.+\.php$ {
+        try_files $uri =404;
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+    }
+
+    location = /index.php {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $document_root/index.php;
+        fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+    }
+
+    # Never execute any other PHP file under public/.
+    location ~ \.php$ { return 404; }
+}
