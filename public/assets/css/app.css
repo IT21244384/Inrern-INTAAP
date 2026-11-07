@@ -283,6 +283,7 @@ div.dt-buttons > .dt-button:hover:not(.disabled) { background: var(--color-bg-su
 
 /* ---------- Smart window (modal forms) ---------- */
 smart-window.form-window { width: min(560px, 96vw) !important; height: min(760px, 92vh) !important; --smart-window-header-height: 52px; }
+smart-window.form-window--short { height: min(520px, 92vh) !important; }
 smart-window.form-window .smart-header-section { font: var(--font-h3); background: var(--color-bg-surface); color: var(--color-text-primary); border-bottom: 1px solid var(--color-border-default); }
 smart-window.form-window .smart-content-container > .smart-content { padding: var(--spacing-lg); }
 

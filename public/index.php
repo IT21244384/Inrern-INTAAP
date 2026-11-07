@@ -59,6 +59,7 @@ $e = fn (string $s): string => htmlspecialchars($s, ENT_QUOTES);
   <script src="/assets/js/layout.js?v=<?= $v ?>"></script>
   <script src="/assets/js/pages/tickets.js?v=<?= $v ?>"></script>
   <script src="/assets/js/pages/vehicles.js?v=<?= $v ?>"></script>
+  <script src="/assets/js/pages/po.js?v=<?= $v ?>"></script>
   <script src="/assets/js/app.js?v=<?= $v ?>"></script>
 </body>
 </html>
