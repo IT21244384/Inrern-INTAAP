@@ -7,18 +7,51 @@
   const ui = VMS.ui;
 
   const NAV = [
-    { module: 'Support Ticket', links: [
+    { links: [{ href: '/vms/overview', label: 'System Overview' }] },
+    { module: 'Support Ticket', key: 'tickets', links: [
       { href: '/vms/support-ticket-dashboard', label: 'Dashboard' },
       { href: '/vms/support-ticket-list', label: 'Ticket List' },
+      { href: '/vms/staff-performance', label: 'Staff Performance' },
+      { href: '/vms/ticket-dropdown-items', label: 'Dropdown Items' },
     ] },
-    { module: 'Vehicle Management', links: [
+    { module: 'Vehicle Management', key: 'vehicles', links: [
       { href: '/vms/vehicle-dashboard', label: 'Dashboard' },
       { href: '/vms/vehicles', label: 'Vehicles' },
+      { href: '/vms/scheduler', label: 'Scheduler' },
+      { href: '/vms/recharge-invoicing', label: 'Recharge Invoicing' },
+      { href: '/vms/recharge-billing', label: 'Recharge Billing' },
+      { href: '/vms/job-card', label: 'Job Card' },
+      { label: 'Reports', links: [
+        { href: '/vms/reports/lease-summary', label: 'Lease Summary' },
+        { href: '/vms/reports/hp-summary', label: 'HP Summary' },
+        { href: '/vms/reports/income-summary', label: 'Income Summary' },
+        { href: '/vms/reports/recharge-summary', label: 'Recharge Summary' },
+        { href: '/vms/reports/sub-company-summary', label: 'Sub Company Summary' },
+        { href: '/vms/reports/finance-liability', label: 'Finance Liability' },
+        { href: '/vms/reports/total-income-summary', label: 'Total Income Summary' },
+        { href: '/vms/reports/pl-summary', label: 'P&L Summary' },
+      ] },
+      { label: 'Settings', links: [
+        { href: '/vms/vehicle-companies', label: 'Vehicle Companies' },
+        { href: '/vms/finance-companies', label: 'Finance Companies' },
+        { href: '/vms/customers', label: 'Customers' },
+        { href: '/vms/vehicle-dropdown-items', label: 'Dropdown Items' },
+        { href: '/vms/service-types', label: 'Service Types' },
+      ] },
     ] },
-    { module: 'Supplier PO', links: [
+    { module: 'Supplier PO', key: 'po', links: [
       { href: '/vms/po-dashboard', label: 'Dashboard' },
       { href: '/vms/purchase-orders', label: 'Purchase Orders' },
+      { href: '/vms/invoices', label: 'Invoices' },
       { href: '/vms/suppliers', label: 'Suppliers' },
+      { href: '/vms/po-reports', label: 'Reports' },
+      { href: '/vms/budgets', label: 'Budgets' },
+      { href: '/vms/po-settings', label: 'PO Settings', admin: true },
+    ] },
+    { module: 'Account', links: [
+      { href: '/account/profile', label: 'User Profile' },
+      { href: '/account/company', label: 'Company Profile' },
+      { href: '/vms/staff-access', label: 'Staff Access', admin: true },
     ] },
   ];
 
@@ -61,15 +94,20 @@
     });
   }
 
+  function avatar(user) {
+    return user.avatar ? '<img src="/php/api/account/avatar.php?v=' + encodeURIComponent(user.avatar) + '" alt="">' : ui.esc(user.initials);
+  }
+
+  function navLinks(links, user) {
+    return links.filter((l) => !l.admin || user.role === 'admin').map(function (l) {
+      if (!l.links) return '<a class="nav-item" data-link href="' + l.href + '">' + ui.esc(l.label) + '</a>';
+      return '<details class="nav-sub"><summary class="nav-item">' + ui.esc(l.label) + '</summary>' + navLinks(l.links, user) + '</details>';
+    }).join('');
+  }
+
   function renderShell(user, onSignOut) {
-    let nav = '';
-    NAV.forEach(function (group) {
-      nav += '<div class="sidebar__group"><p class="sidebar__module">' + ui.esc(group.module) + '</p>';
-      group.links.forEach(function (l) {
-        nav += '<a class="nav-item" data-link href="' + l.href + '">' + ui.esc(l.label) + '</a>';
-      });
-      nav += '</div>';
-    });
+    const nav = NAV.filter((g) => !g.key || user['access_' + g.key]).map((g) =>
+      '<div class="sidebar__group">' + (g.module ? '<p class="sidebar__module">' + ui.esc(g.module) + '</p>' : '') + navLinks(g.links, user) + '</div>').join('');
 
     $('#app').html(
       '<div class="shell">' +
@@ -84,8 +122,8 @@
             '<button class="topbar__menu" type="button" aria-label="Open navigation">' +
               '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>' +
             '<h1 class="topbar__title"></h1><div class="spacer"></div>' +
-            '<span class="topbar__user">' + ui.esc(user.name) + '</span>' +
-            '<span class="avatar avatar--c' + (user.id % 4) + '" aria-hidden="true">' + ui.esc(user.initials) + '</span>' +
+            '<a class="topbar__profile" data-link href="/account/profile" aria-label="User profile"><span class="topbar__user">' + ui.esc(user.name) + '</span>' +
+            '<span class="avatar avatar--c' + (user.id % 4) + '" data-avatar>' + avatar(user) + '</span></a>' +
             '<button class="btn btn--ghost btn--sm" type="button" data-signout>Sign out</button>' +
           '</header>' +
           '<main id="page" class="shell__content"></main>' +
@@ -95,20 +133,31 @@
 
     const $shell = $('.shell');
     $shell.on('click', '.topbar__menu', function () { $shell.addClass('shell--menu'); });
-    $shell.on('click', '.shell__scrim, .nav-item', function () { $shell.removeClass('shell--menu'); });
+    $shell.on('click', '.shell__scrim, a.nav-item', function () { $shell.removeClass('shell--menu'); });
     $shell.on('click', '[data-signout]', function () {
       VMS.api.post('auth/logout.php').finally(onSignOut);
     });
   }
 
-  // Highlight the active link and set the page title on every route change.
+  /** Refresh the name, photo and company shown in the chrome after a profile change. */
+  function setUser(user) {
+    VMS.user = user;
+    $('.topbar__user').text(user.name);
+    $('[data-avatar]').html(avatar(user));
+    $('.sidebar__company').text(user.company_name);
+  }
+
+  // Highlight the active link, open its group and set the page title on every route change.
   $(document).on('vms:route', function (_e, path, route) {
-    $('.nav-item').each(function () {
+    $('a.nav-item').each(function () {
       const active = $(this).attr('href') === path;
       $(this).toggleClass('nav-item--active', active).attr('aria-current', active ? 'page' : null);
+      if (active) $(this).parents('details').prop('open', true);
     });
     $('.topbar__title').text(route.title);
+    $('#page').off();
+    window.scrollTo(0, 0);
   });
 
-  VMS.layout = { renderLogin: renderLogin, renderShell: renderShell };
+  VMS.layout = { renderLogin: renderLogin, renderShell: renderShell, setUser: setUser, avatar: avatar };
 })(jQuery, window.VMS);

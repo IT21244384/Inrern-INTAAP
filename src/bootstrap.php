@@ -4,7 +4,12 @@ declare(strict_types=1);
 require __DIR__ . '/Database.php';
 require __DIR__ . '/Api.php';
 require __DIR__ . '/Validator.php';
+require __DIR__ . '/Form.php';
+require __DIR__ . '/Entities.php';
+require __DIR__ . '/Records.php';
 require __DIR__ . '/Po.php';
+require __DIR__ . '/Fleet.php';
+require __DIR__ . '/Users.php';
 
 date_default_timezone_set('Europe/London');
 

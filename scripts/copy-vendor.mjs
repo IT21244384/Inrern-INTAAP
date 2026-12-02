@@ -14,6 +14,7 @@ const FILES = [
   ['datatables.net-dt/css/dataTables.dataTables.min.css', 'datatables/dataTables.dataTables.min.css'],
   ['datatables.net-buttons/js/dataTables.buttons.min.js', 'datatables/dataTables.buttons.min.js'],
   ['datatables.net-buttons/js/buttons.html5.min.js', 'datatables/buttons.html5.min.js'],
+  ['datatables.net-buttons/js/buttons.colVis.min.js', 'datatables/buttons.colVis.min.js'],
   ['datatables.net-buttons-dt/css/buttons.dataTables.min.css', 'datatables/buttons.dataTables.min.css'],
   ['datatables.net-responsive/js/dataTables.responsive.min.js', 'datatables/dataTables.responsive.min.js'],
   ['datatables.net-responsive-dt/css/responsive.dataTables.min.css', 'datatables/responsive.dataTables.min.css'],

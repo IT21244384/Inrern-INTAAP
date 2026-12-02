@@ -1,302 +1,252 @@
 /*
- * Support Ticket module: dashboard, ticket list and the New Ticket window.
+ * Support Ticket module: dashboard, ticket list, staff performance, dropdown items, staff access.
  */
 (function ($, VMS) {
   'use strict';
 
   const ui = VMS.ui;
   const w = VMS.widgets;
+  const STATUS = ['Pending', 'In Progress', 'Complete'];
+  let charts = [];
+  let list = null;
+
+  function destroy() {
+    charts.forEach((c) => c.destroy());
+    charts = [];
+    if (list) list.destroy();
+    list = null;
+    $('smart-window.form-window').remove();
+  }
 
   // ------------------------------------------------------------------------
   // Dashboard
   // ------------------------------------------------------------------------
-  let charts = [];
-
   VMS.router.register('/vms/support-ticket-dashboard', {
     title: 'Support Ticket Dashboard',
+    module: 'tickets',
     render: function ($page) {
+      let scope = 'all';
+      let data = null;
+      const tone = [w.tone.warning(), w.tone.info(), w.tone.success()];
       $page.html(
-        '<div class="page-stack">' +
+        '<div class="page-stack"><div class="toolbar"><div class="segmented" role="group" aria-label="Show">' +
+          [['all', 'All'], ['mine', 'Created by me'], ['assigned', 'Assigned to me'], ['group', 'My group']].map((s, i) =>
+            '<label><input type="radio" name="scope" value="' + s[0] + '"' + (i ? '' : ' checked') + '>' + s[1] + '</label>').join('') + '</div><div class="spacer"></div>' +
+          '<select class="input filter-select" data-main aria-label="Main type"><option value="">All main types</option></select>' +
+          '<input class="input filter-select" type="search" data-search placeholder="Search types…" aria-label="Search types">' +
+          '<button type="button" class="btn btn--secondary" data-download>Download CSV</button></div>' +
           '<div class="grid-4" data-stats>' + ui.skeleton(1) + '</div>' +
-          '<div class="grid-3">' +
-            '<section class="card card--padded"><h2 class="card__title">By status</h2><div class="chart-box"><canvas data-status></canvas></div></section>' +
-            '<section class="card card--padded"><h2 class="card__title">Open by type</h2><div class="chart-box"><canvas data-types></canvas></div></section>' +
-            '<section class="card card--padded"><div class="row-between"><h2 class="card__title">Urgent queue</h2>' +
-              '<a class="btn btn--ghost btn--sm" data-link href="/vms/support-ticket-list">View all</a></div><ul class="mini-list" data-queue>' + ui.skeleton(4) + '</ul></section>' +
-          '</div>' +
-        '</div>'
+          '<div class="grid-3"><section class="card card--padded"><h2 class="card__title">By status</h2><div class="chart-box"><canvas data-status></canvas></div></section>' +
+            '<section class="card card--padded" style="grid-column:span 2"><div class="row-between"><h2 class="card__title">Urgent queue</h2>' +
+              '<a class="btn btn--ghost btn--sm" data-link href="/vms/support-ticket-list">View all</a></div><ul class="mini-list" data-queue>' + ui.skeleton(4) + '</ul></section></div>' +
+          '<div class="grid-3" data-types></div></div>'
       );
 
-      function load() {
-        VMS.api.get('tickets/summary.php').then(function (res) {
-          const d = res.data;
-          $page.find('[data-stats]').html(
-            ui.statCard('Open tickets', d.open, 'Pending + in progress') +
-            ui.statCard('Urgent & open', d.urgent_open, 'Needs attention today', 'danger') +
-            ui.statCard('Pending', d.by_status.Pending, 'Not yet started', 'warning') +
-            ui.statCard('Completed', d.by_status.Complete, 'All time', 'success')
-          );
-          charts.push(w.doughnut($page.find('[data-status]')[0], Object.keys(d.by_status), Object.values(d.by_status),
-            [w.tone.warning(), w.tone.info(), w.tone.success()]));
-          charts.push(w.barChart($page.find('[data-types]')[0], d.open_by_type.map((r) => r.label), d.open_by_type.map((r) => r.value)));
-          $page.find('[data-queue]').html(
-            d.urgent_queue.length
-              ? d.urgent_queue.map(function (t) {
-                  return '<li><div class="row-between"><span class="cell-primary">' + ui.esc(t.ref) + '</span>' + ui.badge(t.status) + '</div>' +
-                    '<span class="cell-secondary">' + ui.esc(t.description) + '</span>' +
-                    '<span class="cell-secondary">Updated ' + ui.date(t.updated_at) + '</span></li>';
-                }).join('')
-              : '<li class="muted">No urgent tickets are open.</li>'
-          );
-        }).catch(function (err) {
-          ui.errorState($page.find('.page-stack'), "We couldn't load the ticket dashboard. " + err.message, function () {
-            VMS.router.navigate('/vms/support-ticket-dashboard', true);
-          });
+      function clear() {
+        charts.forEach((c) => c.destroy());
+        charts = [];
+      }
+      function types() {
+        const main = $page.find('[data-main]').val();
+        const q = $.trim($page.find('[data-search]').val()).toLowerCase();
+        return Object.keys(data.types).filter((m) => !main || m === main).map(function (m) {
+          const subs = Object.keys(data.types[m]).filter((s) => !q || (m + ' ' + s).toLowerCase().indexOf(q) >= 0);
+          return { main: m, subs: subs.map((s) => ({ sub: s, n: STATUS.map((k) => data.types[m][s][k] || 0) })) };
+        }).filter((t) => t.subs.length);
+      }
+      function draw() {
+        clear();
+        const d = data;
+        $page.find('[data-stats]').html(
+          ui.statCard('Open tickets', d.open, 'Pending + in progress') + ui.statCard('Urgent & open', d.urgent_open, 'Needs attention today', 'danger') +
+          ui.statCard('Pending', d.by_status.Pending, 'Not yet started', 'warning') + ui.statCard('Completed', d.by_status.Complete, 'All time', 'success'));
+        charts.push(w.doughnut($page.find('[data-status]')[0], STATUS, STATUS.map((s) => d.by_status[s]), tone));
+        $page.find('[data-queue]').html(d.urgent_queue.length ? d.urgent_queue.map((t) =>
+          '<li><div class="row-between"><span class="cell-primary">' + ui.esc(t.ref) + '</span>' + ui.badge(t.status) + '</div><span class="cell-secondary">' + ui.esc(t.description) +
+          '</span><span class="cell-secondary">Updated ' + ui.date(t.updated_at) + '</span></li>').join('') : '<li class="muted">No urgent tickets are open.</li>');
+        const list = types();
+        const $types = $page.find('[data-types]').html(list.length ? list.map(function (t, i) {
+          const total = t.subs.reduce((s, x) => s + x.n[0] + x.n[1] + x.n[2], 0);
+          return '<section class="card card--padded"><div class="row-between"><h2 class="card__title">' + ui.esc(t.main) + '</h2><span class="muted">' + total + ' total</span></div>' +
+            '<div class="chart-box chart-box--short"><canvas data-i="' + i + '"></canvas></div><ul class="mini-list">' + t.subs.map((s) => '<li><div class="row-between"><span>' + ui.esc(s.sub) +
+            '</span><span class="num">' + s.n.reduce((a, b) => a + b) + '</span></div><span class="cell-secondary">' + s.n[0] + ' pending · ' + s.n[1] + ' in progress · ' + s.n[2] + ' complete</span></li>').join('') + '</ul></section>';
+        }).join('') : ui.emptyState('No matches', 'Clear the search or choose another type.'));
+        $types.find('canvas').each(function () {
+          const t = list[this.dataset.i];
+          charts.push(w.doughnut(this, STATUS, [0, 1, 2].map((k) => t.subs.reduce((s, x) => s + x.n[k], 0)), tone));
         });
       }
+      function load() {
+        VMS.api.get('tickets/summary.php', { scope: scope }).then(function (res) {
+          data = res.data;
+          const $main = $page.find('[data-main]');
+          const keep = $main.val();
+          $main.html('<option value="">All main types</option>' + Object.keys(data.types).map((m) => '<option>' + ui.esc(m) + '</option>').join('')).val(data.types[keep] ? keep : '');
+          draw();
+        }).catch((err) => ui.errorState($page.find('[data-stats]'), "We couldn't load the ticket dashboard. " + err.message, load));
+      }
+      $page.find('[name=scope]').on('change', function () { scope = this.value; load(); });
+      $page.find('[data-main]').on('change', draw);
+      $page.find('[data-search]').on('input', draw);
+      $page.find('[data-download]').on('click', function () {
+        if (!data) return;
+        const rows = [['Main type', 'Sub type'].concat(STATUS)];
+        types().forEach((t) => t.subs.forEach((s) => rows.push([t.main, s.sub].concat(s.n))));
+        w.csv('Ticket summary', rows);
+      });
       load();
     },
-    destroy: function () {
-      charts.forEach((c) => c.destroy());
-      charts = [];
-    },
+    destroy: destroy,
   });
 
   // ------------------------------------------------------------------------
   // Ticket list
   // ------------------------------------------------------------------------
-  let table = null;
+  const closed = (r) => r.status === 'Complete';
   const SCOPES = [
-    { id: 'open', label: 'Open' },
-    { id: 'mine', label: 'Created by me' },
-    { id: 'assigned', label: 'Assigned to me' },
-    { id: 'closed', label: 'Closed' },
+    { id: 'open', label: 'Open' }, { id: 'mine', label: 'Created by me' }, { id: 'assigned', label: 'Assigned to me' },
+    { id: 'group', label: 'My group' }, { id: 'closed', label: 'Closed' },
   ];
+  const IN_SCOPE = {
+    open: (r) => !closed(r),
+    mine: (r) => r.created_by === VMS.user.id,
+    assigned: (r) => r.assigned_to === VMS.user.id && !closed(r),
+    group: (r) => VMS.user.team !== '' && r.assigned_team === VMS.user.team && !closed(r),
+    closed: closed,
+  };
 
   VMS.router.register('/vms/support-ticket-list', {
     title: 'Ticket List',
+    module: 'tickets',
     render: function ($page) {
-      let scope = 'open';
-      $page.html(
-        '<div class="page-stack">' +
-          '<div data-tabs></div>' +
-          '<div class="toolbar"><span data-priority></span><span data-type></span><div class="spacer"></div>' +
-            '<button type="button" class="btn btn--primary" data-new>+ New ticket</button></div>' +
-          '<div class="card table-card" data-table-wrap>' +
-            '<table class="display" data-table><thead><tr><th>Ticket</th><th>Type</th><th>Priority</th><th>Status</th>' +
-            '<th>Description</th><th>Created by</th><th>Assignee</th><th>Updated</th></tr></thead></table>' +
-          '</div>' +
-        '</div>'
-      );
-
-      const tabs = w.tabStrip(SCOPES, function (id) {
-        scope = id;
-        load();
-      });
-      $page.find('[data-tabs]').append(tabs);
-
-      const priority = w.dropdown(['Any priority', 'Urgent', 'Standard'], { label: 'Filter by priority', className: 'filter-select', selected: 'Any priority' });
-      const type = w.dropdown(['Any type', 'Task', 'Vehicle', 'Customer', 'Accounts'], { label: 'Filter by type', className: 'filter-select', selected: 'Any type' });
-      $page.find('[data-priority]').append(priority);
-      $page.find('[data-type]').append(type);
-
-      table = w.table($page.find('[data-table]'), {
-        exportName: 'Support tickets',
-        order: [[0, 'desc']],
+      let start = w.monday(new Date());
+      let day = '';
+      list = VMS.crud.mount($page, {
+        entity: 'ticket', title: 'Support tickets', add: 'New ticket', select: true, order: [[1, 'desc']],
+        tabs: SCOPES, inTab: (r, id) => IN_SCOPE[id](r),
+        filters: [{ key: 'kind', label: 'Any record' }, { key: 'project', label: 'Any project' }, { key: 'main_type', label: 'Any type' }, { key: 'priority', label: 'Any priority' }],
+        where: (r) => !day || r.task_date === day,
+        note: 'Tick rows to export only those tickets. The strip shows task dates; click a day to see that day only.',
         columns: [
-          { data: 'ref', render: w.display((v) => '<span class="cell-primary">' + ui.esc(v) + '</span>'), responsivePriority: 1 },
-          { data: 'main_type', render: w.display((v, r) => ui.esc(v) + '<span class="cell-secondary">' + ui.esc(r.sub_type) + '</span>') },
-          { data: 'priority', render: w.display((v) => ui.badge(v)), responsivePriority: 3 },
-          { data: 'status', render: w.display((v) => ui.badge(v)), responsivePriority: 2 },
-          { data: 'description', render: w.display((v) => '<span title="' + ui.esc(v) + '">' + ui.esc(v) + '</span>') },
-          { data: 'created_by_name', defaultContent: '', render: function (v, t, r) {
-              return t === 'display' ? ui.person(v, r.created_by_initials, r.created_by) : (v || 'Unknown user');
-            } },
-          { data: 'assigned_to_name', render: function (v, t, r) {
-              return t === 'display' ? ui.person(v, r.assigned_to_initials, r.assigned_to) : v;
-            } },
-          { data: 'updated_at', render: function (v, t) { return t === 'display' || t === 'export' ? ui.date(v) : v; } },
+          { key: 'ref', label: 'Ticket', type: 'primary', render: (v, r) => '<span class="cell-primary">' + ui.esc(v) + '</span>' + (r.kind === 'Ticket' ? '' : '<span class="cell-secondary">' + ui.esc(r.kind) + '</span>') },
+          { key: 'main_type', label: 'Type', render: (v, r) => ui.esc(v) + '<span class="cell-secondary">' + ui.esc(r.sub_type) + '</span>' },
+          { key: 'priority', label: 'Priority', type: 'badge', priority: 4 },
+          { key: 'status', label: 'Status', type: 'badge', priority: 3 },
+          { key: 'description', label: 'Description', render: (v, r) => (r.project ? '<span class="tag">' + ui.esc(r.project) + '</span> ' : '') + '<span class="clip" title="' + ui.esc(v) + '">' + ui.esc(v) + '</span>' },
+          { key: 'files', label: 'Files', type: 'number', render: (v) => (Number(v) ? '📎 ' + v : '–') },
+          { key: 'created_by_name', label: 'Created by', render: (v, r) => ui.person(v, r.created_by_initials, r.created_by) },
+          { key: 'assigned_to_name', label: 'Assignee', render: (v, r) => (v ? ui.person(v, r.assigned_to_initials, r.assigned_to) : '<span class="muted">' + ui.esc(r.assigned_team || 'Unassigned') + '</span>') },
+          { key: 'updated_at', label: 'Updated', type: 'datetime' },
+          { key: 'project', label: 'Project', hidden: true }, { key: 'assigned_team', label: 'Group', hidden: true }, { key: 'vehicle', label: 'Vehicle', hidden: true },
+          { key: 'task_subject', label: 'Task subject', hidden: true }, { key: 'task_date', label: 'Task date', type: 'date', hidden: true }, { key: 'created_at', label: 'Created', type: 'datetime', hidden: true },
         ],
+        actions: () => [{ id: 'edit', label: 'Edit' }],
+        onReady: strip,
       });
 
-      function exact(col, value, anyLabel) {
-        table.column(col).search(value === anyLabel ? '' : '^' + value + '$', { regex: true, smart: false }).draw();
+      function strip(api) {
+        const $s = api.$host.find('[data-above]');
+        const days = [0, 1, 2, 3, 4, 5, 6].map((i) => w.addDays(start, i));
+        $s.html('<div class="day-strip"><button type="button" class="btn btn--secondary btn--sm" data-go="-7" aria-label="Previous week">‹</button>' + days.map(function (d) {
+          const key = w.iso(d);
+          const n = api.rows().filter((r) => r.task_date === key).length;
+          return '<button type="button" class="day' + (key === day ? ' day--on' : '') + (key === w.iso(new Date()) ? ' day--today' : '') + '" data-day="' + key + '" aria-pressed="' + (key === day) + '"><span>' +
+            d.toLocaleDateString('en-GB', { weekday: 'short' }) + '</span><b>' + d.getDate() + '</b><span>' + (n ? n + (n > 1 ? ' tasks' : ' task') : '–') + '</span></button>';
+        }).join('') + '<button type="button" class="btn btn--secondary btn--sm" data-go="7" aria-label="Next week">›</button></div>');
+        $s.off('click').on('click', '[data-go]', function () { start = w.addDays(start, Number(this.dataset.go)); strip(api); })
+          .on('click', '[data-day]', function () { day = day === this.dataset.day ? '' : this.dataset.day; strip(api); api.show(); });
       }
-      priority.addEventListener('change', () => exact(2, w.value(priority), 'Any priority'));
-      type.addEventListener('change', () => exact(1, w.value(type), 'Any type'));
-
-      function load() {
-        tabs.setCounts(null);
-        table.processing(true);
-        VMS.api.get('tickets/list.php', { scope: scope })
-          .then(function (res) {
-            w.setRows(table, res.data);
-            tabs.setCounts(res.meta.counts);
-          })
-          .catch(function (err) {
-            table.clear().draw();
-            ui.errorState($page.find('[data-table-wrap]').find('.dt-empty').length ? $page.find('.dt-empty') : $page.find('[data-table-wrap]'),
-              "We couldn't load tickets. " + err.message, load);
-          })
-          .finally(() => table.processing(false));
-      }
-      load();
-
-      $page.find('[data-new]').on('click', function () {
-        openNewTicket(function () {
-          load();
-        });
-      });
     },
-    destroy: function () {
-      if (table) table.destroy();
-      table = null;
-      $('smart-window.form-window').remove();
-    },
+    destroy: destroy,
   });
 
   // ------------------------------------------------------------------------
-  // New Ticket window
+  // Staff performance
   // ------------------------------------------------------------------------
-  function openNewTicket(onCreated) {
-    $('smart-window.form-window').remove();
-    const win = document.createElement('smart-window');
-    win.className = 'form-window';
-    win.label = 'New support ticket';
-    win.modal = true;
-    win.headerButtons = ['close'];
-    win.innerHTML =
-      '<form class="form-grid" novalidate>' +
-        '<div class="form-alert" hidden role="alert"></div>' +
-        '<div class="form-row">' +
-          '<div class="field" data-field="main_type"><span class="field__label">Main type <span class="field__required">*</span></span><span data-main></span></div>' +
-          '<div class="field" data-field="ticket_type_id"><span class="field__label">Sub type <span class="field__required">*</span></span><span data-sub></span></div>' +
-        '</div>' +
-        '<div class="field" data-field="vehicle_id"><span class="field__label">Vehicle</span><span data-vehicle></span><span class="field__hint">Optional. Link the ticket to a vehicle.</span></div>' +
-        '<fieldset class="field" data-field="priority" style="border:0;padding:0;margin:0">' +
-          '<legend class="field__label">Priority <span class="field__required">*</span></legend>' +
-          '<div class="segmented"><label><input type="radio" name="priority" value="Urgent">Urgent</label>' +
-          '<label><input type="radio" name="priority" value="Standard">Standard</label></div></fieldset>' +
-        '<div class="field" data-field="description"><label class="field__label" for="nt-desc">Description <span class="field__required">*</span></label>' +
-          '<textarea id="nt-desc" class="input" rows="4" maxlength="500" style="height:auto;padding-top:8px"></textarea>' +
-          '<span class="field__hint" data-count>0 / 500 characters</span></div>' +
-        '<div class="form-row">' +
-          '<div class="field" data-field="assigned_to"><span class="field__label">Assign to</span><span data-assignee></span></div>' +
-          '<div class="field" data-field="task_date"><label class="field__label" for="nt-date">Task date</label><input id="nt-date" class="input" type="date"></div>' +
-        '</div>' +
-        '<div class="field"><span class="field__label">Attachments</span><div class="dropzone" data-dropzone></div></div>' +
-        '<div class="form-actions"><button type="button" class="btn btn--secondary" data-cancel>Cancel</button>' +
-          '<button type="submit" class="btn btn--primary">Create ticket</button></div>' +
-      '</form>';
-    document.body.appendChild(win);
+  VMS.router.register('/vms/staff-performance', {
+    title: 'Staff Performance',
+    module: 'tickets',
+    render: function ($page) {
+      let filter = {};
+      $page.html('<form class="toolbar" data-filter novalidate></form><div class="page-stack" data-body style="margin-top:var(--spacing-lg)">' + ui.skeleton(5) + '</div>');
 
-    const $form = $(win).find('form');
-    const $alert = $form.find('.form-alert');
-
-    VMS.api.get('tickets/form-options.php').then(function (res) {
-      const opts = res.data;
-      const main = w.dropdown(Object.keys(opts.types), { placeholder: 'Select a type', label: 'Main type' });
-      const sub = w.dropdown([], { placeholder: 'Choose a main type first', label: 'Sub type' });
-      sub.disabled = true;
-      const vehicle = w.dropdown(opts.vehicles.map((v) => ({
-        label: v.fleet_no + (v.registration ? ' · ' + v.registration : '') + ' · ' + v.make + ' ' + v.model,
-        value: String(v.id),
-      })), { placeholder: 'No vehicle', label: 'Vehicle', filterable: true });
-      const assignee = w.dropdown(opts.users.map((u) => ({
-        label: u.id === VMS.user.id ? u.name + ' (me)' : u.name, value: String(u.id),
-      })), { label: 'Assign to', selected: String(VMS.user.id) });
-
-      $form.find('[data-main]').append(main);
-      $form.find('[data-sub]').append(sub);
-      $form.find('[data-vehicle]').append(vehicle);
-      $form.find('[data-assignee]').append(assignee);
-
-      main.addEventListener('change', function () {
-        const subs = opts.types[w.value(main)] || [];
-        sub.dataSource = subs.map((s) => ({ label: s.label, value: String(s.id) }));
-        sub.selectedValues = [];
-        sub.placeholder = 'Select a sub type';
-        sub.disabled = false;
-      });
-
-      const dz = new Dropzone($form.find('[data-dropzone]')[0], {
-        url: '/php/api/tickets/upload.php',
-        autoProcessQueue: false,
-        uploadMultiple: false,
-        parallelUploads: 5,
-        maxFilesize: 10,
-        acceptedFiles: '.png,.jpg,.jpeg,.pdf',
-        addRemoveLinks: true,
-        dictDefaultMessage: 'Drop files here or click to browse · PNG, JPG, PDF up to 10 MB',
-        headers: { 'X-CSRF-Token': VMS.api.csrf() },
-      });
-
-      const $desc = $form.find('#nt-desc').on('input', function () {
-        $form.find('[data-count]').text($.trim(this.value).length + ' / 500 characters');
-      });
-
-      function collect() {
-        return {
-          main_type: w.value(main),
-          ticket_type_id: w.value(sub),
-          vehicle_id: w.value(vehicle),
-          priority: $form.find('input[name=priority]:checked').val() || '',
-          description: $.trim($desc.val()),
-          assigned_to: w.value(assignee),
-          task_date: $form.find('#nt-date').val(),
-        };
+      function load() {
+        VMS.api.get('tickets/performance.php', filter).then(function (res) {
+          const m = res.meta;
+          $page.find('[data-filter]').html(
+            '<label class="inline-field">From <input class="input" type="date" name="from" value="' + m.from + '"></label><label class="inline-field">To <input class="input" type="date" name="to" value="' + m.to + '"></label>' +
+            '<label class="inline-field">Staff member <select class="input" name="user">' + m.users.map((u) => '<option value="' + u.id + '"' + (u.id === m.person.id ? ' selected' : '') + '>' + ui.esc(u.name) + '</option>').join('') +
+            '</select></label><button class="btn btn--primary">Show</button>');
+          const stars = m.rating === null ? 'Not rated' : m.rating + ' / 5';
+          $page.find('[data-body]').html(
+            '<section class="card card--padded row-between wrap"><div><h2 class="card__title" style="margin:0">' + ui.esc(m.person.name) + '</h2><p class="muted">' + ui.esc([m.person.team, m.person.email, m.person.mobile].filter(Boolean).join(' · ')) + '</p></div></section>' +
+            '<div class="grid-4">' + m.kpi.map((k) => ui.statCard(k.kind + 's', k.created + k.assigned + k.group, k.created + ' created · ' + k.assigned + ' assigned · ' + k.group + ' group')).join('') + '</div>' +
+            '<div class="grid-3"><div class="page-stack">' + ui.statCard('Average rating', stars, m.rated + ' rated item' + (m.rated === 1 ? '' : 's'), 'warning') +
+              ui.statCard('Completed', m.completed, m.avg_days === null ? 'Nothing completed yet' : 'Average ' + m.avg_days + ' days', 'success') + '</div>' +
+            '<section class="card card--padded" style="grid-column:span 2"><h2 class="card__title">Recent activity</h2><ul class="mini-list">' + (res.data.slice(0, 5).map((t) => '<li><div class="row-between"><span class="cell-primary">' + ui.esc(t.ref) + '</span>' + ui.badge(t.status) +
+              '</div><span class="cell-secondary">' + ui.esc(t.description) + '</span><span class="cell-secondary">Updated ' + ui.date(t.updated_at) + '</span></li>').join('') || '<li class="muted">Nothing in this period.</li>') + '</ul></section></div>' +
+            '<div class="card table-card" data-table></div>');
+          if (list) list.destroy();
+          list = w.records($page.find('[data-table]'), { exportName: 'Staff performance', order: [[7, 'desc']], columns: [
+            { key: 'ref', label: 'Ref', type: 'primary' }, { key: 'kind', label: 'Record' }, { key: 'main_type', label: 'Type' }, { key: 'description', label: 'Description' },
+            { key: 'priority', label: 'Priority', type: 'badge' }, { key: 'status', label: 'Status', type: 'badge' }, { key: 'rating', label: 'Rating', type: 'number', render: (v) => (Number(v) ? v + ' / 5' : '–') },
+            { key: 'created_at', label: 'Created', type: 'datetime' },
+          ] });
+          list.set(res.data);
+        }).catch(function (err) {
+          if (err.status === 422) return ui.toast(err.message, 'error');
+          ui.errorState($page.find('[data-body]'), "We couldn't load staff performance. " + err.message, load);
+        });
       }
-
-      function validate(d) {
-        const e = {};
-        if (!d.main_type) e.main_type = 'Choose a main type.';
-        else if (!d.ticket_type_id) e.ticket_type_id = 'Choose a sub type to continue.';
-        if (!d.priority) e.priority = 'Choose a priority.';
-        if (d.description.length < 10) e.description = 'Describe the issue in at least 10 characters.';
-        return e;
-      }
-
-      $form.on('submit', function (e) {
+      $page.on('submit.perf', '[data-filter]', function (e) {
         e.preventDefault();
-        const data = collect();
-        const errors = validate(data);
-        ui.fieldErrors($form, errors);
-        const n = Object.keys(errors).length;
-        $alert.text(n ? 'Fix ' + n + ' field' + (n > 1 ? 's' : '') + ' to create the ticket.' : '').prop('hidden', !n);
-        if (n) return;
-
-        const $btn = $form.find('button[type=submit]').prop('disabled', true).text('Creating…');
-        VMS.api.post('tickets/create.php', data)
-          .then(function (res) {
-            const finish = function () {
-              win.close();
-              ui.toast(res.message);
-              onCreated(res.data);
-            };
-            if (!dz.getQueuedFiles().length) return finish();
-            dz.on('sending', function (_file, _xhr, formData) { formData.append('ticket_id', res.data.id); });
-            dz.on('queuecomplete', finish);
-            dz.on('error', function (file, msg) {
-              ui.toast(file.name + ': ' + ((msg && msg.message) || msg), 'error');
-            });
-            dz.processQueue();
-          })
-          .catch(function (err) {
-            ui.fieldErrors($form, err.errors);
-            $alert.text(err.message).prop('hidden', false);
-            $btn.prop('disabled', false).text('Create ticket');
-          });
+        filter = {};
+        $(this).serializeArray().forEach((f) => { filter[f.name] = f.value; });
+        load();
       });
-    }).catch(function (err) {
-      $alert.text("We couldn't load the form. " + err.message).prop('hidden', false);
-    });
+      load();
+    },
+    destroy: function () { $('#page').off('.perf'); destroy(); },
+  });
 
-    $form.find('[data-cancel]').on('click', () => win.close());
-    // Dropdowns inside the window fire their own bubbling "close" events,
-    // so only react when the window itself closes.
-    win.addEventListener('close', function (e) {
-      if (e.target === win) setTimeout(() => win.remove(), 300);
-    });
-    win.open();
-  }
+  VMS.crud.page('/vms/ticket-dropdown-items', { title: 'Dropdown Items', module: 'tickets', entity: 'ticketDropdown', add: 'Add item', filters: [{ key: 'list', label: 'All lists' }] });
+
+  // ------------------------------------------------------------------------
+  // Staff access (administrators)
+  // ------------------------------------------------------------------------
+  VMS.router.register('/vms/staff-access', {
+    title: 'Staff Access',
+    admin: true,
+    render: function ($page) {
+      let meta = null;
+      $page.html('<div class="page-stack"><div class="toolbar"><div class="spacer"></div><button type="button" class="btn btn--primary" data-add disabled>+ Add user</button></div><div class="card table-card" data-table></div></div>');
+      list = w.records($page.find('[data-table]'), {
+        exportName: 'Staff access',
+        columns: [
+          { key: 'name', label: 'Name', type: 'primary' }, { key: 'email', label: 'Email' }, { key: 'mobile', label: 'Mobile' }, { key: 'role', label: 'Role', type: 'badge' }, { key: 'team', label: 'Team' },
+          { key: 'access_tickets', label: 'Support Ticket', type: 'bool' }, { key: 'access_vehicles', label: 'Vehicles', type: 'bool' }, { key: 'access_po', label: 'Supplier PO', type: 'bool' }, { key: 'active', label: 'Active', type: 'bool' },
+        ],
+        actions: () => [{ id: 'edit', label: 'Edit' }],
+        onAction: (_id, row) => edit(row),
+      });
+      function edit(row) {
+        VMS.form.open({
+          title: row ? 'Edit user · ' + row.name : 'Add user', fields: row ? meta.edit_fields : meta.fields, options: meta.options, values: row || {}, size: 'wide', label: row ? 'Save changes' : 'Add user',
+          save: (data) => VMS.api.post('users/save.php', $.extend(data, { id: row ? row.id : '' })),
+          onSaved: load,
+        });
+      }
+      function load() {
+        VMS.api.get('users/list.php').then(function (res) {
+          if (!list) return;
+          meta = res.meta;
+          list.set(res.data);
+          $page.find('[data-add]').prop('disabled', false);
+        }).catch((err) => ui.errorState($page.find('[data-table]'), err.message, () => VMS.router.navigate('/vms/staff-access', true)));
+      }
+      $page.find('[data-add]').on('click', () => edit(null));
+      load();
+    },
+    destroy: destroy,
+  });
 })(jQuery, window.VMS);

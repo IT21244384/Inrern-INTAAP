@@ -18,7 +18,7 @@ $password = (string) ($in['password'] ?? '');
     ->required('password', $password, 'Enter your password.')
     ->failIfInvalid();
 
-$user = DB::one('SELECT id, password_hash FROM users WHERE email = ?', [$email]);
+$user = DB::one('SELECT id, password_hash FROM users WHERE email = ? AND active = 1', [$email]);
 if (!$user || !password_verify($password, $user['password_hash'])) {
     Api::fail('That email and password combination is not recognised.', 401);
 }

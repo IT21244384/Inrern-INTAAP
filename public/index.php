@@ -10,7 +10,7 @@ require dirname(__DIR__) . '/src/Api.php';
 
 $csrf = Vms\Api::csrfToken();
 $user = is_file(Vms\Database::path()) ? Vms\Api::currentUser() : null;
-$v = '0.1.0'; // cache-busting for app assets
+$v = '0.2.2'; // cache-busting for app assets
 $e = fn (string $s): string => htmlspecialchars($s, ENT_QUOTES);
 ?><!doctype html>
 <html lang="en">
@@ -48,6 +48,7 @@ $e = fn (string $s): string => htmlspecialchars($s, ENT_QUOTES);
   <script src="/vendor/datatables/dataTables.min.js"></script>
   <script src="/vendor/datatables/dataTables.buttons.min.js"></script>
   <script src="/vendor/datatables/buttons.html5.min.js"></script>
+  <script src="/vendor/datatables/buttons.colVis.min.js"></script>
   <script src="/vendor/datatables/dataTables.responsive.min.js"></script>
   <script src="/vendor/chartjs/chart.umd.min.js"></script>
   <script src="/vendor/dropzone/dropzone-min.js"></script>
@@ -56,10 +57,15 @@ $e = fn (string $s): string => htmlspecialchars($s, ENT_QUOTES);
   <script src="/assets/js/core/ui.js?v=<?= $v ?>"></script>
   <script src="/assets/js/core/router.js?v=<?= $v ?>"></script>
   <script src="/assets/js/core/widgets.js?v=<?= $v ?>"></script>
+  <script src="/assets/js/core/form.js?v=<?= $v ?>"></script>
+  <script src="/assets/js/core/crud.js?v=<?= $v ?>"></script>
   <script src="/assets/js/layout.js?v=<?= $v ?>"></script>
+  <script src="/assets/js/pages/overview.js?v=<?= $v ?>"></script>
   <script src="/assets/js/pages/tickets.js?v=<?= $v ?>"></script>
   <script src="/assets/js/pages/vehicles.js?v=<?= $v ?>"></script>
+  <script src="/assets/js/pages/fleet-ops.js?v=<?= $v ?>"></script>
   <script src="/assets/js/pages/po.js?v=<?= $v ?>"></script>
+  <script src="/assets/js/pages/account.js?v=<?= $v ?>"></script>
   <script src="/assets/js/app.js?v=<?= $v ?>"></script>
 </body>
 </html>

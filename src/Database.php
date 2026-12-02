@@ -50,6 +50,21 @@ final class Database
         return $stmt->fetchColumn();
     }
 
+    /** Run a write and return the number of affected rows. */
+    public static function run(string $sql, array $params = []): int
+    {
+        $stmt = self::connection()->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->rowCount();
+    }
+
+    /** Update one tenant-owned row; returns the number of affected rows. */
+    public static function update(string $table, array $data, int $id, int $company): int
+    {
+        $set = implode(', ', array_map(fn ($k) => "$k = :$k", array_keys($data)));
+        return self::run("UPDATE $table SET $set WHERE id = :_id AND account_company_id = :_c", $data + ['_id' => $id, '_c' => $company]);
+    }
+
     public static function insert(string $table, array $data): int
     {
         $cols = array_keys($data);

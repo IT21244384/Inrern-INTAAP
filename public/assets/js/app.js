@@ -5,7 +5,7 @@
 (function ($, VMS) {
   'use strict';
 
-  VMS.router.setFallback('/vms/support-ticket-dashboard');
+  VMS.router.setFallback('/vms/overview');
 
   function showApp(user) {
     VMS.user = user;

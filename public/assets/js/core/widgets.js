@@ -32,11 +32,18 @@
      */
     table: function ($table, options) {
       const exportName = options.exportName;
-      delete options.exportName;
+      const columnButton = options.columnButton;
+      const exportRows = options.exportRows;
+      ['exportName', 'columnButton', 'exportRows'].forEach((k) => delete options[k]);
+      const buttons = [];
+      if (exportName) {
+        const exportOptions = { orthogonal: 'export', columns: ':not(.no-export)' };
+        if (exportRows) exportOptions.rows = exportRows;
+        buttons.push({ extend: 'excelHtml5', text: 'Export to Excel', title: exportName, exportOptions: exportOptions });
+      }
+      if (columnButton) buttons.push({ extend: 'colvis', text: 'Columns', columns: ':not(.no-export)' });
       const layout = {
-        topStart: exportName
-          ? { buttons: [{ extend: 'excelHtml5', text: 'Export to Excel', title: exportName, exportOptions: { orthogonal: 'export' } }] }
-          : null,
+        topStart: buttons.length ? { buttons: buttons } : null,
         topEnd: 'search',
         bottomStart: 'info',
         bottomEnd: 'paging',
@@ -72,15 +79,29 @@
       };
     },
 
-    barChart: function (canvas, labels, values, colour) {
+    barChart: function (canvas, labels, values, colour, format) {
       return new Chart(canvas, {
         type: 'bar',
         data: { labels: labels, datasets: [{ data: values, backgroundColor: colour || widgets.tone.brand(), borderRadius: 6, maxBarThickness: 28 }] },
         options: {
           indexAxis: 'y',
           maintainAspectRatio: false,
-          plugins: { legend: { display: false } },
-          scales: { x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: token('--prim-gray-100') } }, y: { grid: { display: false } } },
+          plugins: { legend: { display: false }, tooltip: format ? { callbacks: { label: (c) => format(c.raw) } } : {} },
+          scales: { x: { beginAtZero: true, ticks: { precision: 0, maxTicksLimit: 5 }, grid: { color: token('--prim-gray-100') } }, y: { grid: { display: false } } },
+        },
+      });
+    },
+
+    /** Grouped columns in money; sets: [{label, data}]. */
+    columnChart: function (canvas, labels, sets) {
+      const colours = [token('--prim-gray-200'), widgets.tone.brand()];
+      return new Chart(canvas, {
+        type: 'bar',
+        data: { labels: labels, datasets: sets.map((s, i) => ({ label: s.label, data: s.data, backgroundColor: colours[i], borderRadius: 4, maxBarThickness: 22 })) },
+        options: {
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'top', align: 'end', labels: { boxWidth: 10, usePointStyle: true } }, tooltip: { callbacks: { label: (c) => c.dataset.label + ': ' + ui.money(c.raw) } } },
+          scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grid: { color: token('--prim-gray-100') } } },
         },
       });
     },
@@ -91,6 +112,27 @@
         data: { labels: labels, datasets: [{ data: values, backgroundColor: colours, borderWidth: 0 }] },
         options: { maintainAspectRatio: false, cutout: '62%', plugins: { legend: { position: 'right', labels: { boxWidth: 10, usePointStyle: true } } } },
       });
+    },
+
+    // Local calendar dates as YYYY-MM-DD.
+    iso: function (d) {
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    },
+    addDays: function (d, n) {
+      return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+    },
+    monday: function (d) {
+      return widgets.addDays(d, -((d.getDay() + 6) % 7));
+    },
+
+    /** Download rows as a CSV file. Text that a spreadsheet could read as a formula is prefixed. */
+    csv: function (name, rows) {
+      const cell = (v) => '"' + String(v == null ? '' : typeof v === 'string' && /^[=+\-@\t\r]/.test(v) ? "'" + v : v).replace(/"/g, '""') + '"';
+      const url = URL.createObjectURL(new Blob(['\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' }));
+      const a = $('<a>', { href: url, download: name + '.csv' }).appendTo('body');
+      a[0].click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     },
 
     /**

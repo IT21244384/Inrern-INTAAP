@@ -30,7 +30,7 @@ Sign in with any seeded account, for example `jordan.day@northwind.test`. The pa
 
 ### API smoke test
 
-With the server running:
+With the server running (it creates and removes its own test records):
 
 ```bash
 bash tests/api-smoke.sh
@@ -41,11 +41,13 @@ bash tests/api-smoke.sh
 ```
 public/
   index.php                 single page: loads libraries, embeds the CSRF token and the signed-in user
-  assets/js/core/           api.js ($.ajax + CSRF), router.js, ui.js (formatting/snippets), widgets.js (DataTables, Chart.js, Smart UI)
+  assets/js/core/           api.js ($.ajax + CSRF), router.js, ui.js (formatting/snippets), widgets.js (DataTables, Chart.js, Smart UI),
+                            form.js (record windows, attachments), crud.js (standard list pages)
   assets/js/layout.js       sign-in screen and app shell (sidebar, topbar)
-  assets/js/pages/          tickets.js, vehicles.js, po.js. Each registers its routes.
+  assets/js/pages/          overview, tickets, vehicles, fleet-ops, po, account. Each registers its routes.
   php/api/<module>/*.php    JSON endpoints
-src/                        Database (PDO helpers), Api (envelope, session, CSRF), Validator, Po rules
+src/                        Database (PDO helpers), Api (envelope, session, CSRF), Validator, Entities (record definitions),
+                            Form, Records (rules per type), Fleet (reports), Po, Users
 database/                   schema.sql, seed.php
 storage/                    SQLite file and uploaded attachments (outside the web root)
 router.php                  dev-server rules matching the nginx config
@@ -61,14 +63,30 @@ router.php                  dev-server rules matching the nginx config
 | Endpoint | Purpose |
 | --- | --- |
 | `auth/login.php`, `auth/logout.php`, `auth/me.php` | Session sign-in |
-| `tickets/list.php?scope=open\|mine\|assigned\|closed` | Ticket list, with counts for every scope in `meta.counts` |
-| `tickets/summary.php` | Dashboard figures |
-| `tickets/form-options.php` | Types, users and vehicles for the New Ticket form |
-| `tickets/create.php`, `tickets/upload.php` | Create a ticket, then attach files (PNG/JPG/PDF up to 10 MB) |
-| `vehicles/list.php?fleet_status=…`, `vehicles/summary.php` | Fleet list and dashboard |
-| `po/list.php?status=active\|all\|…&department=…` | Purchase orders, with totals in `meta.totals` |
-| `po/summary.php?month=YYYY-MM` | Budget by department, flagging `no_budget` and `over` |
-| `suppliers/list.php`, `suppliers/create.php` | Suppliers, with email, phone and duplicate-name validation |
+| `records/list.php?entity=…`, `records/save.php`, `records/delete.php` | Every record type in `src/Entities.php`: tickets, vehicles, bookings, job cards, recharges, invoices, suppliers, customers, settings lists and more. The list also returns the form fields, columns and choices |
+| `attachments/*.php` | Files on tickets, recharges and invoices (PNG/JPG/PDF up to 10 MB) |
+| `overview/summary.php` | System Overview cards |
+| `tickets/summary.php?scope=…`, `tickets/performance.php?user=&from=&to=` | Ticket dashboard and Staff Performance |
+| `vehicles/summary.php`, `vehicles/report.php?report=…`, `vehicles/fleet-status.php` | Fleet dashboard, the eight reports, de-fleet and restore |
+| `recharges/approve.php`, `recharges/billing.php` | Bulk actions on recharges |
+| `po/list.php`, `po/get.php`, `po/save.php`, `po/decide.php`, `po/delete.php`, `po/summary.php?month=…` | Purchase orders, approval and dashboard |
+| `budgets/list.php?year=…`, `budgets/save.php`, `settings/po.php` | Budgets and PO settings |
+| `users/*.php` | Staff accounts, module access and PO permissions (administrators) |
+| `account/*.php` | Own profile, password, photo and the company profile |
+
+## Pages
+
+| Area | Pages |
+| --- | --- |
+| General | System Overview |
+| Support Ticket | Dashboard, Ticket List, Staff Performance, Dropdown Items |
+| Vehicle Management | Dashboard, Vehicles, Scheduler, Recharge Invoicing, Recharge Billing, Job Card |
+| Vehicle reports | Lease, HP, Income, Recharge, Sub Company, Finance Liability, Total Income, P&L |
+| Vehicle settings | Vehicle Companies, Finance Companies, Customers, Dropdown Items, Service Types |
+| Supplier PO | Dashboard, Purchase Orders, Invoices, Suppliers, Reports, Budgets, PO Settings |
+| Account | User Profile, Company Profile, Staff Access |
+
+Pages are hidden, and their endpoints refuse requests, when a user has no access to the module. Staff Access and PO Settings are for administrators.
 
 ## Design decisions
 

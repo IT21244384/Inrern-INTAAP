@@ -67,6 +67,12 @@ final class Validator
         return $this;
     }
 
+    /** @return array<string,string> */
+    public function errors(): array
+    {
+        return $this->errors;
+    }
+
     public function failIfInvalid(): void
     {
         if ($this->errors) {

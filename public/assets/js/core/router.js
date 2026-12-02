@@ -17,9 +17,15 @@
       return;
     }
     if (current && current.destroy) current.destroy();
-    current = route;
+    current = null;
     document.title = route.title + ' · VMS';
     $(document).trigger('vms:route', [path, route]);
+    const user = VMS.user;
+    if ((route.module && !user['access_' + route.module]) || (route.admin && user.role !== 'admin')) {
+      $('#page').html(VMS.ui.emptyState("You don't have access to this page", 'Ask an administrator if you need it.'));
+      return;
+    }
+    current = route;
     route.render($('#page'));
   }
 

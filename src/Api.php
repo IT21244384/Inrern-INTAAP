@@ -95,7 +95,7 @@ final class Api
         }
     }
 
-    /** @return array{id:int,name:string,initials:string,email:string,role:string,account_company_id:int,company_name:string}|null */
+    /** The signed-in user with their company and access rights, or null. */
     public static function currentUser(): ?array
     {
         self::startSession();
@@ -104,18 +104,27 @@ final class Api
             return null;
         }
         return Database::one(
-            'SELECT u.id, u.name, u.initials, u.email, u.role, u.account_company_id, c.name AS company_name
+            'SELECT u.id, u.first_name, u.last_name, u.name, u.initials, u.email, u.mobile, u.role, u.team, u.avatar,
+                    u.access_tickets, u.access_vehicles, u.access_po, u.po_can_create, u.po_can_approve, u.po_approval_limit,
+                    u.account_company_id, c.name AS company_name, c.fy_start_month, c.vehicle_reg_on_po
                FROM users u JOIN account_companies c ON c.id = u.account_company_id
-              WHERE u.id = ?',
+              WHERE u.id = ? AND u.active = 1',
             [$id]
         );
     }
 
-    public static function requireUser(): array
+    /** @param string $module tickets|vehicles|po, or empty for pages everyone can open */
+    public static function requireUser(string $module = '', bool $admin = false): array
     {
         $user = self::currentUser();
         if (!$user) {
             self::fail('Please sign in to continue.', 401);
+        }
+        if ($module !== '' && !$user['access_' . $module]) {
+            self::fail('You do not have access to this module.', 403);
+        }
+        if ($admin && $user['role'] !== 'admin') {
+            self::fail('Only an administrator can do this.', 403);
         }
         return $user;
     }

@@ -1,43 +1,36 @@
 <?php
-/** GET /php/api/tickets/summary.php — figures for the Support Ticket dashboard. */
+/** GET /php/api/tickets/summary.php?scope=all|mine|assigned|group — figures for the Support Ticket dashboard. */
 declare(strict_types=1);
 
 require dirname(__DIR__, 4) . '/src/bootstrap.php';
 
 use Vms\Api;
 use Vms\Database as DB;
-
 Api::method('GET');
-$user = Api::requireUser();
-$c = ['c' => $user['account_company_id']];
-
-$byStatus = [];
-foreach (DB::all('SELECT status, COUNT(*) AS n FROM tickets WHERE account_company_id = :c GROUP BY status', $c) as $r) {
-    $byStatus[$r['status']] = (int) $r['n'];
+$user = Api::requireUser('tickets');
+$params = ['c' => $user['account_company_id']];
+$scopes = ['all' => '', 'mine' => ' AND created_by = :me', 'assigned' => ' AND assigned_to = :me', 'group' => ' AND assigned_team = :team'];
+$scope = Api::query('scope', 'all');
+if (!isset($scopes[$scope])) {
+    Api::fail('Unknown scope.', 400);
 }
+if ($scope === 'mine' || $scope === 'assigned') {
+    $params['me'] = $user['id'];
+} elseif ($scope === 'group') {
+    $params['team'] = $user['team'];
+}
+$where = 'WHERE account_company_id = :c' . $scopes[$scope];
 
+$status = ['Pending' => 0, 'In Progress' => 0, 'Complete' => 0];
+$types = [];
+foreach (DB::all("SELECT main_type, sub_type, status, COUNT(*) AS n FROM tickets $where GROUP BY main_type, sub_type, status ORDER BY main_type, sub_type", $params) as $r) {
+    $status[$r['status']] += $r['n'];
+    $types[$r['main_type']][$r['sub_type'] ?: 'Not set'][$r['status']] = $r['n'];
+}
 Api::ok([
-    'open' => ($byStatus['Pending'] ?? 0) + ($byStatus['In Progress'] ?? 0),
-    'urgent_open' => (int) DB::scalar(
-        "SELECT COUNT(*) FROM tickets WHERE account_company_id = :c AND status <> 'Complete' AND priority = 'Urgent'",
-        $c
-    ),
-    'by_status' => [
-        'Pending' => $byStatus['Pending'] ?? 0,
-        'In Progress' => $byStatus['In Progress'] ?? 0,
-        'Complete' => $byStatus['Complete'] ?? 0,
-    ],
-    'open_by_type' => DB::all(
-        "SELECT tt.main_type AS label, COUNT(*) AS value
-           FROM tickets t JOIN ticket_types tt ON tt.id = t.ticket_type_id
-          WHERE t.account_company_id = :c AND t.status <> 'Complete'
-       GROUP BY tt.main_type ORDER BY value DESC",
-        $c
-    ),
-    'urgent_queue' => DB::all(
-        "SELECT ref, status, description, updated_at FROM tickets
-          WHERE account_company_id = :c AND status <> 'Complete' AND priority = 'Urgent'
-       ORDER BY updated_at DESC LIMIT 5",
-        $c
-    ),
+    'open' => $status['Pending'] + $status['In Progress'],
+    'urgent_open' => (int) DB::scalar("SELECT COUNT(*) FROM tickets $where AND status <> 'Complete' AND priority = 'Urgent'", $params),
+    'by_status' => $status,
+    'types' => $types,
+    'urgent_queue' => DB::all("SELECT ref, status, description, updated_at FROM tickets $where AND status <> 'Complete' AND priority = 'Urgent' ORDER BY updated_at DESC LIMIT 5", $params),
 ]);

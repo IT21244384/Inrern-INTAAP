@@ -9,7 +9,7 @@
   const dateFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
   const TONES = {
-    complete: 'success', approved: 'success', paid: 'success', tracking: 'success',
+    complete: 'success', completed: 'success', closed: 'neutral', 'part paid': 'warning', admin: 'info', lease: 'info', hp: 'warning', approved: 'success', paid: 'success', tracking: 'success',
     'in progress': 'info', pending: 'warning', 'awaiting approval': 'warning',
     urgent: 'danger', rejected: 'danger', standard: 'neutral', draft: 'neutral', 'no gps': 'neutral',
   };
